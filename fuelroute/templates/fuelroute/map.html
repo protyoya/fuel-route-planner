@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ plan.start.label }} to {{ plan.finish.label }} · Fuel plan</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root { --ink:#1c2430; --muted:#5b6675; --line:#e3e7ec; --accent:#0b6bcb; --fuel:#d9480f; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; height:100%; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); }
+    .wrap { display:grid; grid-template-columns: 360px 1fr; height:100%; }
+    aside { overflow:auto; border-right:1px solid var(--line); padding:20px; background:#fafbfc; }
+    #map { height:100%; }
+    h1 { font-size:17px; margin:0 0 4px; }
+    .sub { color:var(--muted); margin:0 0 16px; }
+    .kpis { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:18px; }
+    .kpi { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+    .kpi b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+    .kpi span { color:var(--muted); font-size:12px; }
+    .kpi.main b { color:var(--fuel); }
+    ol { list-style:none; padding:0; margin:0; }
+    li { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; cursor:pointer; }
+    li:hover { border-color:var(--accent); }
+    .row { display:flex; justify-content:space-between; gap:8px; font-variant-numeric:tabular-nums; }
+    .n { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--fuel); color:#fff; font-size:11px; font-weight:700; margin-right:6px; }
+    .muted { color:var(--muted); font-size:12px; }
+    .note { font-size:12px; color:var(--muted); background:#fff8e6; border:1px solid #f3e2b3; border-radius:6px; padding:8px 10px; margin-bottom:12px; }
+    .pin { background:var(--fuel); color:#fff; border:2px solid #fff; border-radius:50%; width:24px; height:24px; display:grid; place-items:center; font:700 11px system-ui; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+    .end { width:14px; height:14px; border-radius:50%; border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+    @media (max-width: 760px) { .wrap { grid-template-columns:1fr; grid-template-rows: 55% 45%; } aside { order:2; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <aside>
+    <h1>{{ plan.start.label }} → {{ plan.finish.label }}</h1>
+    <p class="sub">{{ plan.route.distance_miles }} mi · {{ plan.route.duration_hours }} h driving · {{ plan.vehicle.mpg|floatformat:0 }} mpg · {{ plan.vehicle.range_miles|floatformat:0 }} mi range</p>
+    <div class="kpis">
+      <div class="kpi main"><b>${{ plan.summary.total_fuel_cost|floatformat:2 }}</b><span>total fuel cost</span></div>
+      <div class="kpi"><b>{{ plan.summary.number_of_stops }}</b><span>fuel stops</span></div>
+      <div class="kpi"><b>{{ plan.summary.gallons_purchased|floatformat:1 }}</b><span>gallons bought</span></div>
+      <div class="kpi"><b>{% if plan.summary.average_price_paid %}${{ plan.summary.average_price_paid|floatformat:3 }}{% else %}n/a{% endif %}</b><span>avg price paid / gal</span></div>
+    </div>
+    {% for note in plan.notes %}<div class="note">{{ note }}</div>{% endfor %}
+    <ol id="stops">
+      {% for s in plan.fuel_stops %}
+      <li data-i="{{ forloop.counter0 }}">
+        <div class="row"><strong><span class="n">{{ s.stop_number }}</span>{{ s.name }}</strong></div>
+        <div class="muted">{{ s.address }}, {{ s.city }}, {{ s.state }} · mile {{ s.route_mile }}</div>
+        <div class="row" style="margin-top:4px"><span>${{ s.price_per_gallon|floatformat:3 }}/gal × {{ s.gallons_purchased|floatformat:1 }} gal</span><strong>${{ s.cost|floatformat:2 }}</strong></div>
+      </li>
+      {% empty %}
+      <li>No fuel stop needed on this trip.</li>
+      {% endfor %}
+    </ol>
+  </aside>
+  <div id="map"></div>
+</div>
+{{ plan|json_script:"plan-data" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const plan = JSON.parse(document.getElementById("plan-data").textContent);
+  const map = L.map("map", { zoomControl: true });
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+
+  const line = plan.route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+  const route = L.polyline(line, { color: "#0b6bcb", weight: 5, opacity: 0.85 }).addTo(map);
+  map.fitBounds(route.getBounds(), { padding: [30, 30] });
+
+  const end = (p, color, label) => L.marker([p.lat, p.lon], {
+    icon: L.divIcon({ className: "", html: `<div class="end" style="background:${color}"></div>`, iconSize: [14, 14], iconAnchor: [7, 7] })
+  }).addTo(map).bindPopup(`<b>${label}</b><br>${p.label}`);
+  end(plan.start, "#2b8a3e", "Start");
+  end(plan.finish, "#c92a2a", "Finish");
+
+  const fmt = (n, d = 2) => Number(n).toFixed(d);
+  const markers = plan.fuel_stops.map(s => L.marker([s.lat, s.lon], {
+    icon: L.divIcon({ className: "", html: `<div class="pin">${s.stop_number}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] })
+  }).addTo(map).bindPopup(
+    `<b>${s.stop_number}. ${s.name}</b><br>${s.address}<br>${s.city}, ${s.state}<br>` +
+    `Mile ${s.route_mile} · arrive with ${fmt(s.fuel_on_arrival_gallons, 1)} gal<br>` +
+    `<b>$${fmt(s.price_per_gallon, 3)}/gal</b> × ${fmt(s.gallons_purchased, 1)} gal = <b>$${fmt(s.cost)}</b>`
+  ));
+
+  document.querySelectorAll("#stops li[data-i]").forEach(li => li.addEventListener("click", () => {
+    const m = markers[+li.dataset.i];
+    map.setView(m.getLatLng(), 10);
+    m.openPopup();
+  }));
+</script>
+</body>
+</html>

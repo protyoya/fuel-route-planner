@@ -1,0 +1,111 @@
+{
+  "info": {
+    "name": "Fuel Route Planner",
+    "description": "Cheapest fuel stops along a US driving route (500 mi range, 10 mpg). The plan request has a Visualize tab that renders the route and stops on a map.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{ "key": "base_url", "value": "http://127.0.0.1:8000" }],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.response.code !== 200 || !pm.response.headers.get('Content-Type').includes('json')) { return; }",
+          "const p = pm.response.json();",
+          "if (!p.route) { return; }",
+          "pm.test('has fuel summary', () => pm.expect(p.summary.total_fuel_cost).to.be.a('number'));",
+          "const tpl = `<link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\"/>",
+          "<div style=\"font:14px system-ui;margin-bottom:6px\"><b>{{start}} to {{finish}}</b>: {{miles}} mi, {{stop_count}} stops, <b>${{cost}}</b> fuel</div>",
+          "<div id=\"m\" style=\"height:520px\"></div>",
+          "<script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script>",
+          "<script>pm.getData((e, d) => {",
+          "  const map = L.map('m'); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);",
+          "  const line = L.polyline(d.coords, {color:'#0b6bcb', weight:5}).addTo(map); map.fitBounds(line.getBounds());",
+          "  d.stops.forEach(s => L.circleMarker([s.lat, s.lon], {radius:9, color:'#fff', fillColor:'#d9480f', fillOpacity:1, weight:2}).addTo(map)",
+          "    .bindTooltip(`${s.stop_number}. ${s.name} $${s.price_per_gallon}/gal x ${s.gallons_purchased} gal = $${s.cost}`));",
+          "});</script>`;",
+          "pm.visualizer.set(tpl, {",
+          "  start: p.start.label, finish: p.finish.label, miles: p.route.distance_miles,",
+          "  stop_count: p.summary.number_of_stops, cost: p.summary.total_fuel_cost.toFixed(2),",
+          "  coords: p.route.geometry.coordinates.map(c => [c[1], c[0]]), stops: p.fuel_stops",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Plan: New York to Los Angeles (GET)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/?start=New York, NY&finish=Los Angeles, CA",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", ""],
+          "query": [
+            { "key": "start", "value": "New York, NY" },
+            { "key": "finish", "value": "Los Angeles, CA" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Plan: Seattle to Miami, empty tank (POST)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Seattle, WA\",\n  \"finish\": \"Miami, FL\",\n  \"start_fuel_pct\": 0\n}"
+        },
+        "url": { "raw": "{{base_url}}/api/v1/route/", "host": ["{{base_url}}"], "path": ["api", "v1", "route", ""] }
+      }
+    },
+    {
+      "name": "Plan: coordinates input (Chicago to Houston)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/?start=41.8781,-87.6298&finish=29.7604,-95.3698",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", ""],
+          "query": [
+            { "key": "start", "value": "41.8781,-87.6298" },
+            { "key": "finish", "value": "29.7604,-95.3698" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Map page (open in browser)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/map/?start=New York, NY&finish=Los Angeles, CA",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", "map", ""],
+          "query": [
+            { "key": "start", "value": "New York, NY" },
+            { "key": "finish", "value": "Los Angeles, CA" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error: location outside USA",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/route/?start=Toronto, ON&finish=Chicago, IL",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "route", ""],
+          "query": [
+            { "key": "start", "value": "Toronto, ON" },
+            { "key": "finish", "value": "Chicago, IL" }
+          ]
+        }
+      }
+    }
+  ]
+}
