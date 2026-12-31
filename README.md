@@ -17,8 +17,9 @@ GET /api/v1/route/?start=New York, NY&finish=Los Angeles, CA
 {
   "start":  { "label": "New York, NY", "lat": 40.66271, "lon": -73.93868, "resolved_by": "census" },
   "finish": { "label": "Los Angeles, CA", "lat": 34.01939, "lon": -118.41083, "resolved_by": "census" },
-  "route":  { "distance_miles": 2810.5, "duration_hours": 50.26, "geometry": { "type": "LineString", "coordinates": [...] } },
-  "vehicle": { "range_miles": 500, "mpg": 10, "tank_gallons": 50, "start_fuel_gallons": 50 },
+  "summary": { "distance_miles": 2810.5, "duration_hours": 50.26, "number_of_stops": 6,
+               "total_fuel_cost": 705.63, "gallons_purchased": 231.04, "gallons_used_for_trip": 281.05,
+               "average_price_paid": 3.054, "currency": "USD" },
   "fuel_stops": [
     { "stop_number": 1, "station_id": 72445, "name": "SHEETZ #639", "address": "I-80 Exit 223",
       "city": "Youngstown", "state": "OH", "lat": 41.099095, "lon": -80.645902, "route_mile": 396.1,
@@ -26,13 +27,15 @@ GET /api/v1/route/?start=New York, NY&finish=Los Angeles, CA
       "gallons_purchased": 35.7, "cost": 109.21 },
     ...
   ],
-  "summary": { "total_fuel_cost": 705.63, "gallons_purchased": 231.04, "gallons_used_for_trip": 281.05,
-               "number_of_stops": 6, "average_price_paid": 3.054, "currency": "USD" },
   "meta": { "external_api_calls": { "routing": 1, "geocoding": 0 }, "route_from_cache": false,
             "timing_ms": { "geocode_and_route": 1348.7, "optimise": 20.6, "total": 1405.5 } },
-  "map_url": "http://127.0.0.1:8000/api/v1/route/map/?start=New+York%2C+NY&finish=Los+Angeles%2C+CA"
+  "vehicle": { "range_miles": 500, "mpg": 10, "tank_gallons": 50, "start_fuel_gallons": 50 },
+  "map_url": "http://127.0.0.1:8000/api/v1/route/map/?start=New+York%2C+NY&finish=Los+Angeles%2C+CA",
+  "route":  { "distance_miles": 2810.5, "duration_hours": 50.26, "geometry": { "type": "LineString", "coordinates": [...] } }
 }
 ```
+
+Keys are ordered for people reading the JSON: the answer first, the bulky route geometry last.
 
 ![Map of the New York to Los Angeles plan](docs/map.jpg)
 

@@ -115,38 +115,24 @@ def plan_trip(req: TripRequest) -> dict:
     gallons_used = route.distance_miles / mpg
     start_fuel_gallons = effective_start / mpg
 
+    # Key order is for humans reading the JSON: the answer first, the bulky
+    # route geometry (thousands of coordinates) last.
     result = {
         "start": origin.as_dict(),
         "finish": destination.as_dict(),
-        "route": {
+        "summary": {
             "distance_miles": _r(route.distance_miles, 1),
             "duration_hours": _r(route.duration_hours),
-            "geometry": {
-                "type": "LineString",
-                "coordinates": route.display_coords,
-            },
-        },
-        "vehicle": {
-            "range_miles": range_miles,
-            "mpg": mpg,
-            "tank_gallons": tank_gallons,
-            "start_fuel_gallons": _r(start_fuel_gallons),
-        },
-        "optimisation": {
-            "objective": "minimise fuel cost + stop_penalty x number of stops",
-            "stop_penalty_usd": stop_penalty,
-        },
-        "fuel_stops": stops,
-        "summary": {
+            "number_of_stops": len(stops),
             "total_fuel_cost": _r(plan.total_cost),
             "gallons_purchased": _r(plan.total_gallons),
             "gallons_used_for_trip": _r(gallons_used),
-            "number_of_stops": len(stops),
             "average_price_paid": _r(plan.total_cost / plan.total_gallons, 3)
             if plan.total_gallons
             else None,
             "currency": "USD",
         },
+        "fuel_stops": stops,
         "meta": {
             "stations_considered": len(candidates),
             "corridor_miles": corridor,
@@ -161,6 +147,24 @@ def plan_trip(req: TripRequest) -> dict:
                 "total": _r((time.perf_counter() - t0) * 1000, 1),
             },
         },
+        "vehicle": {
+            "range_miles": range_miles,
+            "mpg": mpg,
+            "tank_gallons": tank_gallons,
+            "start_fuel_gallons": _r(start_fuel_gallons),
+        },
+        "optimisation": {
+            "objective": "minimise fuel cost + stop_penalty x number of stops",
+            "stop_penalty_usd": stop_penalty,
+        },
+        "route": {
+            "distance_miles": _r(route.distance_miles, 1),
+            "duration_hours": _r(route.duration_hours),
+            "geometry": {
+                "type": "LineString",
+                "coordinates": route.display_coords,
+            },
+        },
     }
     notes = []
     if req.start_fuel_pct >= 100 and route.distance_miles <= range_miles:
@@ -171,5 +175,7 @@ def plan_trip(req: TripRequest) -> dict:
             f"to reach the first truck stop on the route (mile {effective_start:.1f})."
         )
     if notes:
+        route_block = result.pop("route")
         result["notes"] = notes
+        result["route"] = route_block
     return result

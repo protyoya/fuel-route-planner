@@ -88,9 +88,11 @@ class RoutePlanView(View):
                 query["start_fuel_pct"] = trip.start_fuel_pct
             if trip.stop_penalty is not None:
                 query["stop_penalty"] = trip.stop_penalty
+            route_block = body.pop("route")  # keep the bulky geometry last
             body["map_url"] = request.build_absolute_uri(
                 reverse("fuelroute:route-map") + "?" + urlencode(query)
             )
+            body["route"] = route_block
         return JsonResponse(body, status=status, json_dumps_params={"indent": 2})
 
 
